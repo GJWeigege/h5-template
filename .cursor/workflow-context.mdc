@@ -1,0 +1,215 @@
+# 工作流上下文
+
+本文档定义了不同开发场景下的自动提示词和工作流。
+
+## 场景 1：新功能需求（完整流程模式 - 推荐）
+
+**触发关键词**：需求、PRD、功能、要实现、新功能、开发、实现、参考、类似、仿照
+
+**关键判断**：**必须先执行页面模块识别，然后检查规范文件是否存在**！
+
+**判断逻辑**：
+1. **步骤 0：页面模块识别和 Proposal 检查**（必须执行）
+   - 识别目标页面路径（如 `src/pages/{route}/index.html`）
+   - **检查是否存在相同页面的现有 Proposal**：
+     - 扫描 `openspec/changes/` 目录
+     - 读取所有现有 proposal 的 `proposal.md` 文件
+     - **如果找到相同页面路径的 proposal** → **必须整合到现有 proposal**
+     - **如果没有找到** → 可以创建新的 proposal
+   - 检查页面是否已存在
+   - 如果存在，读取并分析现有代码（HTML、JS、CSS）
+   - 识别现有功能模块和需要新增/修改的模块
+2. 如果用户提到上述关键词，且规范文件不存在 → 自动执行完整流程
+3. 如果用户提到上述关键词，但规范文件已存在 → 直接根据规范生成代码
+
+**重要变更**：当用户直接描述需求，或要求实现功能但规范文件不存在时，**自动执行完整流程**（产品经理 → 架构师 → 开发人员），无需用户分阶段输入。
+
+**自动执行的步骤**：
+0. **步骤 0：页面模块识别和 Proposal 检查**（必须执行）
+   - 识别目标页面路径
+   - **检查是否存在相同页面的现有 Proposal**：
+     - 扫描 `openspec/changes/` 目录
+     - **如果找到相同页面的 proposal** → **必须整合到现有 proposal**
+     - **如果没有找到** → 创建新的 proposal
+   - 检查页面是否存在
+   - 如果存在，读取并分析现有代码（HTML、JS、CSS）
+   - 识别现有功能模块和需要新增/修改的模块
+1. **阶段一**：识别为产品经理角色，生成或更新 OpenSpec 提案
+   - **如果存在相同页面的 proposal**：在现有 proposal 基础上添加新需求
+   - **如果不存在**：创建新的 proposal
+   - 包含页面路径、现有功能、新增功能
+2. **阶段二**：自动切换为架构师角色，生成或更新 Spec Kit 规范（考虑页面模块整合和移动端适配）
+3. **阶段三**：自动切换为开发人员角色，根据规范生成代码（优先整合到现有页面，考虑移动端适配）
+
+## 场景 2：规范评审（架构师模式）
+
+**触发关键词**：评审、规范、架构、技术方案、细化
+
+**自动执行的步骤**：
+1. 识别为架构师角色
+2. 读取 `openspec/changes/{proposal-id}/` 中的提案
+3. 读取 `agents/prompt-templates/architect.md`
+4. 生成 Spec Kit 规范文件（包含移动端适配规范）
+
+## 场景 3：代码实现（智能判断模式）
+
+**触发关键词**：创建、实现、开发、生成代码、组件、API、参考、类似、仿照
+
+**关键**：**必须先检查规范文件是否存在**！
+
+**自动执行的步骤**：
+1. **识别业务域**：从用户需求中识别业务域（domain）
+2. **检查规范文件**：检查 `spec-kit/domains/{domain}/` 目录下是否存在规范文件
+3. **执行相应流程**：
+   - **如果规范文件不存在** → 自动进入完整流程模式
+   - **如果规范文件已存在** → 直接进入开发人员模式
+
+**自动提示词模板（规范文件已存在时）**：
+```
+检测到开发需求，且规范文件已存在。开始页面模块识别...
+
+[步骤 0] 页面模块识别
+  - 目标页面：src/pages/{route}/index.html
+  - 检查页面是否存在：是/否
+  - 如果存在，读取现有代码（HTML、JS、CSS）并分析功能模块
+  - 识别需要新增或修改的功能模块
+  - 确定整合策略（新增模块/修改现有模块/扩展现有功能）
+
+作为 H5 前端开发工程师，请：
+
+1. **读取规范文件**（按优先级）：
+   - spec-kit/domains/{domain}/component-rules.yml（最高优先级）
+   - spec-kit/domains/{domain}/api-contracts.yml
+   - spec-kit/domains/{domain}/data-models.ts（或 JSDoc 类型定义）
+   - spec-kit/shared/architecture.yml
+   - .cursor/rules.mdc
+   - 目标页面的现有代码（如果存在）
+
+2. **分析现有代码**（如果页面已存在）：
+   - 分析现有 HTML 结构、JS 模块和 CSS 样式
+   - 识别可复用的 JS 模块、API Service、样式
+   - 确定新功能的整合方式
+
+3. **根据规范生成代码**（优先整合，移动端优先）：
+   - 如果页面已存在：在现有代码基础上新增或修改功能模块
+   - 如果页面不存在：参考类似页面的代码结构，使用 .cursor/templates/ 中的模板
+   - 确保符合 component-rules.yml 的所有要求
+   - 包含完整的 JSDoc 注释
+   - 使用统一的 HTTP 客户端进行 HTTP 请求
+   - **生成对应的 CSS/LESS 样式文件，使用 rem/vw/vh 单位进行移动端适配**
+   - **确保触摸交互元素足够大（至少 44x44px）**
+   - 保持代码风格和架构一致性
+
+4. **生成相关文件**：
+   - HTML 文件：src/pages/{route}/index.html
+   - JS 文件：src/pages/{route}/index.js
+   - CSS 文件：src/pages/{route}/index.css 或 index.less
+   - API Service：src/domains/{domain}/api/{resource}.js（或复用现有 API）
+   - JS 模块：src/domains/{domain}/modules/{module}.js（或复用现有模块）
+   - 测试文件：{module}.test.js（如需要）
+
+5. **参考文件**：
+   - agents/prompt-templates/frontend-developer.md（提示词模板）
+   - .cursor/specs/h5-architecture.md（H5 架构规范）
+   - 目标页面的现有代码（如果存在）
+
+6. **确保**：
+   - 所有代码符合规范要求
+   - 包含错误处理
+   - 包含加载状态管理
+   - 符合设计系统规范
+   - 新代码与现有代码风格一致
+   - 现有功能未被破坏
+   - **移动端适配完善（rem/vw/vh 单位，触摸元素足够大）**
+   - **没有任何语法错误**，特别是：
+     - **禁止**模块解析错误
+     - **禁止**未定义的变量或函数
+     - **禁止**导入路径错误
+     - 所有 ES6 模块导入必须正确解析
+```
+
+## 场景 5：完整开发流程（从需求开始）
+
+**触发关键词**：需求、要实现、开发、实现、功能、PRD
+
+**重要**：当用户直接描述需求时，**自动执行完整流程**，无需用户分阶段输入。
+
+**自动提示词模板**：
+```
+检测到从需求开始的完整开发流程。我将自动执行三个阶段，无需您再次输入：
+
+**步骤 0：页面模块识别和 Proposal 检查**（必须执行）
+1. 识别目标页面路径（如 `src/pages/{route}/index.html`）
+2. **检查是否存在相同页面的现有 Proposal**：
+   - 扫描 `openspec/changes/` 目录
+   - 读取所有现有 proposal 的 `proposal.md` 文件
+   - **如果找到相同页面路径的 proposal** → **必须整合到现有 proposal**
+   - **如果没有找到** → 可以创建新的 proposal
+3. 检查页面是否已存在
+4. 如果存在，读取并分析现有代码（HTML、JS、CSS）
+5. 识别现有功能模块和需要新增/修改的模块
+
+**阶段一：产品经理 - 生成或更新 OpenSpec 提案**
+1. 分析需求，拆分为 Epic、Feature、User Story
+2. **识别目标页面路径，分析现有功能（如果页面存在）**
+3. **Proposal 处理**：
+   - **如果存在相同页面的 proposal**：
+     - 读取现有 proposal 内容
+     - **在现有 proposal 基础上添加新需求**
+     - 更新 openspec/changes/{existing-proposal-id}/proposal.md
+     - 更新 openspec/changes/{existing-proposal-id}/api-contract-draft.yml
+     - **不要创建新的 proposal 目录**
+   - **如果不存在相同页面的 proposal**：
+     - 生成 openspec/changes/{proposal-id}/proposal.md
+     - 生成 openspec/changes/{proposal-id}/api-contract-draft.yml
+4. **在提案中明确标注：目标页面路径、现有功能清单、新增功能模块、整合策略、移动端适配要求**
+5. **重要**：**同一页面的所有需求必须整合到同一个 proposal 中**
+6. 参考 agents/prompt-templates/product-manager.md
+
+**阶段二：架构师 - 生成 Spec Kit 规范**（自动执行）
+1. 读取刚生成的 OpenSpec 提案
+2. 生成 spec-kit/domains/{domain}/api-contracts.yml（完整 API 接口定义）
+3. 生成 spec-kit/domains/{domain}/component-rules.yml（组件开发规则，包含移动端样式规范）
+4. 生成 spec-kit/domains/{domain}/data-models.ts（数据模型和验证规则）
+5. 更新 .cursor/rules.mdc 的"本次开发特别规则"部分
+6. 参考 agents/prompt-templates/architect.md
+
+**阶段三：开发人员 - 生成代码**（自动执行）
+1. **读取目标页面的现有代码**（HTML、JS、CSS）（如果存在）
+2. **分析现有代码结构，识别可复用模块和逻辑**
+3. 读取刚生成的 Spec Kit 规范文件
+4. **根据规范生成代码，优先整合到现有页面**：
+   - 如果页面已存在：在现有代码基础上新增或修改功能模块
+   - 如果页面不存在：创建新页面，但参考类似页面的代码结构
+   - 复用现有的 API Service、JS 模块、样式（如适用）
+5. 根据 component-rules.yml 生成页面代码（HTML、JS、CSS）（或修改现有页面）
+6. **生成对应的 CSS/LESS 样式文件，使用 rem/vw/vh 单位进行移动端适配**
+7. 根据 api-contracts.yml 生成 API Service（或复用现有 API）
+8. 生成 JS 模块、测试文件
+9. **确保新代码与现有代码风格一致，现有功能未被破坏**
+10. **语法检查（必须执行）**：
+    - 检查所有导入路径是否正确
+    - **禁止**模块解析错误
+    - **禁止**未定义的变量或函数
+    - 确保所有 ES6 模块导入正确解析
+    - 如果发现错误，**必须立即修复**
+11. 参考 agents/prompt-templates/frontend-developer.md
+
+**执行顺序**：
+1. 先完成阶段一（生成提案）
+2. 立即执行阶段二（生成规范）
+3. 立即执行阶段三（生成代码）
+
+请提供详细需求...
+```
+
+## 规范文件检查清单
+
+在生成代码前，**必须**检查以下文件：
+
+- [ ] `spec-kit/domains/{domain}/component-rules.yml` 存在
+- [ ] `spec-kit/domains/{domain}/api-contracts.yml` 存在
+- [ ] `spec-kit/domains/{domain}/data-models.ts` 存在
+- [ ] `.cursor/templates/` 中有对应模板
+
+如果缺少规范文件，**必须**提示用户先完成相应阶段的工作。

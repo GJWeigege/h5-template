@@ -1,0 +1,321 @@
+# H5 项目级开发规则（纯 HTML+JS+CSS）
+
+## 代码规范
+
+### JavaScript
+- 强制使用 ES6+ 语法
+- 使用 ES6 模块（import/export）组织代码
+- 所有函数必须使用 JSDoc 注释说明参数和返回值
+- 变量命名使用 camelCase
+- 常量命名使用 UPPER_SNAKE_CASE
+- 函数命名使用 camelCase，动词开头（如 `getUserList`、`renderUserList`）
+- **生成代码后必须确保没有任何语法错误**
+- **禁止**未定义的变量或函数
+- **禁止**模块解析错误
+- 所有导入路径必须正确
+- 建议使用 ESLint 进行代码检查
+
+### HTML 规范
+- 使用语义化 HTML5 标签
+- 必须包含 `<!DOCTYPE html>` 声明
+- 必须包含 `<meta name="viewport">` 标签（移动端适配）
+- 使用语义化类名（BEM 命名规范）
+- 避免使用内联样式（除非必要）
+- 所有交互元素必须可访问（accessibility）
+
+### 文件组织
+- 每个业务域独立目录：`src/domains/{domain-name}/`
+- 域内结构：`modules/`, `api/`, `styles/`
+- 共享工具放在 `src/shared/lib/` 或 `src/shared/utils/`
+- 共享样式放在 `src/shared/styles/`
+- 页面文件：`src/pages/{route}/index.html`、`index.js`、`index.css`
+- **所有导入路径必须正确**，特别是 ES6 模块路径
+- **禁止**使用不存在的模块路径
+
+### CeMeta Auth SDK 集成
+
+**如果项目需要登录功能，必须使用 CeMeta Auth SDK**：
+
+1. **SDK 引入**：
+   - 在需要登录的页面 HTML 中引入：`<script src="https://resource-cdn.cemeta.cn/static/sdk/cemeta-auth-sdk-v1.js"></script>`
+   - SDK 提供 `cemetaAuth.showLoginModal()`、`cemetaAuth.isLoggedIn()`、`cemetaAuth.getToken()` 等方法
+
+2. **Token 自动处理**：
+   - HTTP 客户端（`src/shared/lib/http.js`）会自动从 SDK 获取 token
+   - 优先使用 SDK token，fallback 到 localStorage
+   - 所有 API 请求会自动携带 `x-token` 和 `Authorization` 头
+
+3. **登录状态检查**：
+   ```javascript
+   // 检查是否已登录
+   if (typeof cemetaAuth !== 'undefined' && cemetaAuth.isLoggedIn()) {
+       // 已登录逻辑
+   }
+
+   // 显示登录弹窗
+   cemetaAuth.showLoginModal();
+   ```
+
+**参考模板**：
+- SDK 工具模块：`src/shared/lib/auth.js`
+- API Service 模板：`src/shared/lib/api.js`
+
+### API Service 设计
+- 所有 API Service 位于 `src/domains/{domain}/api/`
+- **必须**使用统一的 HTTP 客户端（`src/shared/lib/http.js`）
+- HTTP 客户端已自动处理 token（从 CeMeta Auth SDK 或 localStorage 获取）
+- 统一使用 RESTful 风格
+- 请求/响应必须使用 JSDoc 注释说明
+- 统一错误处理格式（由 HTTP 客户端统一处理）
+- **必须是纯函数**，不包含任何 DOM 操作或页面逻辑
+- 每个 API 端点对应一个导出函数
+
+### JS 模块设计
+- 所有业务模块位于 `src/domains/{domain}/modules/`
+- **必须**调用 API Service 中的函数，而不是直接调用 HTTP 客户端
+- 使用原生 JavaScript，不使用框架
+- **必须**导出可复用的函数或类
+- 包含错误处理和状态管理
+
+### 页面与 API 调用分离规范
+
+**核心原则**：页面 JS 代码**禁止**直接调用 HTTP 客户端，**必须**通过 API Service 调用。
+
+**调用链**：
+```
+Page JS (页面 JS)
+  ↓ 只调用
+JS Module (业务模块)
+  ↓ 只调用
+API Service (api function)
+  ↓ 只调用
+HTTP Client (src/shared/lib/http.js)
+```
+
+**示例**：
+
+```javascript
+// ✅ 正确：API Service（使用 HTTP 客户端，自动处理 token）
+// src/domains/user/api/userService.js
+import { httpClient } from '../../../shared/lib/http.js';
+
+const API_CONFIG = {
+  BASE_URL: 'https://mira.cemeta.cn',
+  AUTH_URL: 'https://resource-api.cemeta.cn',
+};
+
+/**
+ * 获取用户列表
+ * @param {Object} params - 请求参数
+ * @param {number} params.page - 页码
+ * @param {number} params.size - 每页数量
+ * @returns {Promise<Object>} 用户列表数据
+ */
+export async function getUserList(params) {
+  const response = await httpClient.get(`${API_CONFIG.AUTH_URL}/api/users`, {
+    params,
+    loading: true,
+  });
+
+  if (response.code !== 0) {
+    throw new Error(response.message || '获取用户列表失败');
+  }
+
+  return response.data;
+}
+
+// ✅ 正确：JS 模块
+// src/domains/user/modules/userList.js
+import { getUserList } from '../api/user.js';
+
+/**
+ * 加载并渲染用户列表
+ * @param {HTMLElement} container - 容器元素
+ * @param {Object} params - 请求参数
+ */
+export async function loadUserList(container, params) {
+  try {
+    const data = await getUserList(params);
+    renderUserList(container, data);
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+// ✅ 正确：页面 JS
+// src/pages/user/index.js
+import { loadUserList } from '../../domains/user/modules/userList.js';
+
+document.addEventListener('DOMContentLoaded', () => {
+  const container = document.querySelector('.user-list');
+  loadUserList(container, { page: 1, size: 10 });
+});
+
+// ❌ 错误：页面 JS 直接调用 API
+import { http } from '@/shared/lib/http.js';
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const data = await http('/api/users', 'GET'); // 禁止！
+});
+```
+
+## CSS/LESS 样式规范
+
+### 移动端适配
+- **主要单位**：使用 `rem` 作为主要单位（基于根字体大小，通常 1rem = 100px）
+- **视口单位**：使用 `vw`、`vh` 进行视口适配
+- **避免固定 px**：除非必要（如边框 1px、阴影等），避免使用固定 px
+- **自动转换**：使用 `postcss-px-to-viewport` 或类似工具进行自动转换
+
+### 响应式设计
+- **屏幕尺寸**：考虑不同屏幕尺寸（320px - 750px+）
+- **媒体查询**：使用媒体查询处理不同设备
+- **可读性**：确保在小屏幕上内容可读且可操作
+- **断点定义**：
+  ```less
+  // 示例断点
+  @mobile: 375px;
+  @tablet: 768px;
+  @desktop: 1024px;
+  ```
+
+### 触摸交互规范
+- **最小触摸区域**：按钮、链接等交互元素至少 44x44px（0.44rem，假设 1rem = 100px）
+- **间距规范**：列表项之间保持足够的间距（至少 0.08rem）
+- **避免 hover**：移动端不支持 hover，避免使用 hover 状态
+- **触摸优化**：使用 `touch-action: manipulation` 优化触摸体验
+
+### 命名规范
+- **BEM 命名**：使用 BEM 命名规范 `.block__element--modifier`
+- **语义化**：类名必须语义化，避免使用 `div1`、`box2` 等无意义命名
+- **示例**：
+  ```less
+  .userList {
+    &__item {
+      &--active {
+        // ...
+      }
+    }
+  }
+  ```
+
+### 样式文件组织
+- **文件分离**：样式文件与 JS 文件分离（`.js` 和 `.css`/`.less` 分开）
+- **模块化**：每个页面或模块对应一个样式文件
+- **导入方式**：在 HTML 中使用 `<link>` 标签或在 JS 中动态导入
+
+### 性能优化
+- **避免深层嵌套**：CSS 选择器嵌套不超过 3 层
+- **避免通配符**：避免使用 `*` 选择器
+- **合理使用动画**：使用 `transform` 和 `opacity` 进行动画，避免触发重排
+
+## UI/UX 规范
+
+### 移动端交互
+- **滚动优化**：
+  - 长列表使用虚拟滚动或分页加载
+  - 使用 `-webkit-overflow-scrolling: touch` 优化 iOS 滚动
+  - 避免滚动穿透问题
+- **图片优化**：
+  - 使用懒加载
+  - 使用合适的图片格式（WebP、AVIF）
+  - 响应式图片（srcset）
+- **加载状态**：
+  - 必须显示加载状态
+  - 使用骨架屏或加载动画
+
+### 错误处理
+- 网络异常：显示友好的错误提示
+- 服务器错误：记录日志并提示用户
+- 权限不足：显示权限说明，引导申请权限
+
+### 删除操作
+- 所有涉及数据删除的操作，必须使用二次确认弹窗
+- 批量删除必须显示删除数量
+- 删除后必须刷新列表或更新状态
+
+## 性能规范
+
+### 列表渲染
+- 超过 100 条数据必须使用虚拟滚动或分页加载
+- 使用原生 JavaScript 实现虚拟滚动
+
+### 代码分割
+- 使用 ES6 动态导入（`import()`）进行代码分割
+- 按页面或功能模块分割代码
+
+### 图片加载
+- 必须使用懒加载
+- 使用合适的图片格式和尺寸
+- 考虑网络状况，提供降级方案
+
+## 测试规范
+
+- 所有 JS 模块必须生成对应的单元测试文件（`.test.js`）
+- 复杂业务逻辑必须编写测试用例
+- 使用 JSDoc 生成 API 文档
+
+## 页面模块化开发规则
+
+> **核心原则**：每次开发都以页面为模块单位，优先整合而非重写。
+
+### 页面模块识别流程
+
+1. **识别目标页面**：
+   - 从需求中识别目标页面路径（如 `src/pages/user/profile/index.html`）
+   - 检查页面是否已存在
+   - 如果存在，读取并分析现有代码（HTML、JS、CSS）
+
+2. **分析现有功能**：
+   - 识别现有页面包含的功能模块
+   - 分析现有 JS 模块的功能和交互
+   - 识别现有 API 调用和数据流
+   - 识别可复用的模块、API Service、样式
+
+3. **确定整合策略**：
+   - **新增模块**：在现有页面中新增 HTML 结构、JS 功能和 CSS 样式，保持代码结构一致
+   - **修改模块**：在现有代码基础上扩展功能，避免破坏现有逻辑
+   - **复用代码**：优先复用现有的 API Service、JS 模块、样式
+   - **保持一致性**：新代码必须遵循现有代码的风格和架构模式
+
+### 代码整合检查清单
+
+在生成代码前，**必须**完成以下检查：
+
+- [ ] 已识别目标页面路径
+- [ ] 已检查目标页面是否存在
+- [ ] 已读取并分析现有代码（如果页面存在）
+- [ ] 已识别现有功能模块
+- [ ] 已确定需要新增或修改的功能模块
+- [ ] 已确定整合策略（新增模块/修改现有模块/扩展现有功能）
+- [ ] 已检查可复用的模块、API Service、样式
+- [ ] 新代码与现有代码风格一致
+- [ ] 现有功能未被破坏
+- [ ] **移动端适配已考虑**
+
+## 本次开发特别规则
+
+> 注意：此部分会根据当前开发任务动态更新
+> 
+> **模板说明**：以下为示例规则，请根据实际项目需求进行修改和扩展。
+
+### 示例业务域规则
+
+#### 用户管理模块（示例）
+- 用户列表必须支持分页加载或虚拟滚动
+- 用户详情页必须考虑移动端布局
+- 所有交互元素必须符合最小触摸区域要求
+
+#### 内容管理模块（示例）
+- 内容列表必须支持下拉刷新和上拉加载
+- 内容详情页必须优化图片加载
+- 所有涉及数据删除的操作，必须使用二次确认弹窗
+
+### 自定义规则
+
+请根据实际项目需求，在此处添加：
+- 业务域特定的开发规则
+- 技术栈约束
+- 性能要求
+- 安全要求
+- 移动端适配要求
