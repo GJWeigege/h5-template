@@ -1,0 +1,11 @@
+# Demo 域 API 契约示例（实现时与 demoService.js 对齐）
+version: 1
+domain: demo
+
+endpoints:
+  - id: getUserInfo
+    method: GET
+    path: /api/user/info
+    base: https://resource-api.cemeta.cn
+    response:
+      envelope: { code: number, message: string, data: object }

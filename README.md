@@ -34,30 +34,45 @@ AI 会根据你的输入自动识别角色并应用相应的提示词：
 ```
 .
 ├── agents/                    # AI 角色提示词模板
-│   ├── AGENTS.md             # AI 协作规范
+│   ├── AGENTS.md             # AI 协作入口说明
 │   └── prompt-templates/     # 各角色的提示词模板
 ├── .cursor/                  # Cursor IDE 配置
 │   ├── commands.json         # 自定义指令
 │   ├── rules.mdc            # 项目级开发规则
 │   ├── workflow-context.mdc  # 工作流上下文
-│   ├── specs/               # 技术规范文档
-│   └── templates/           # 代码模板
+│   ├── specs/               # 技术规范文档（可选）
+│   └── templates/           # 页面等代码片段模板
 ├── openspec/                 # OpenSpec 提案目录
 │   └── changes/             # 变更提案
 ├── spec-kit/                # Spec Kit 规范目录
-│   ├── domains/             # 业务域规范
-│   └── shared/              # 共享规范
+│   ├── domains/             # 业务域规范（含 demo 示例）
+│   └── shared/              # 共享架构约定
+├── EXAMPLES.md              # 用法示例与与纯 JS 参考项目对照
 └── src/                     # 源代码目录
-    ├── pages/               # 页面文件（HTML、JS、CSS）
+    ├── pages/               # 页面文件（HTML、JS、CSS）；示例见 pages/home/
     ├── domains/             # 业务域代码
     │   ├── {domain}/
     │   │   ├── api/         # API Service（JS 模块）
     │   │   ├── modules/     # 业务模块（JS 模块）
     │   │   └── styles/     # 样式文件（CSS）
     └── shared/              # 共享代码
-        ├── lib/             # 工具库（HTTP 客户端等）
-        └── styles/          # 共享样式（CSS）
+        ├── lib/             # HTTP、认证、format、dom、utils 等
+        ├── ui/              # 轻量 UI（Toast/确认框等，无框架）
+        └── styles/          # tokens、reset、feedback 等全局样式
 ```
+
+### 与 cemetaai-pure-js-v7 能力对照
+
+| 能力 | 模板中的位置 |
+|------|----------------|
+| `x-token` / Bearer、统一 fetch | `src/shared/lib/http.js` |
+| 错误文案友好化 | `src/shared/lib/format.js` |
+| DOM 快捷选择 | `src/shared/lib/dom.js` |
+| Toast / 确认框 | `src/shared/ui/feedback.js` + `src/shared/styles/feedback.css` |
+| 设计变量与 reset | `src/shared/styles/tokens.css`、`reset.css` |
+| CeMeta Auth SDK | 页面 HTML 引入 + `src/shared/lib/auth.js` |
+
+复杂单页逻辑（工作流、历史记录、大图压缩等）建议按业务域拆到 `domains/<domain>/`，从 `cemetaai-pure-js-v7/js/api.js`、`app.js` 按需迁移。
 
 ## 快速开始
 
@@ -70,8 +85,8 @@ AI 会根据你的输入自动识别角色并应用相应的提示词：
 cp -r cemeta-h5-template your-project-name
 cd your-project-name
 
-# 直接在浏览器中打开 HTML 文件即可
-# 例如：打开 src/pages/index.html
+# 直接在浏览器中打开 HTML 文件即可（使用 ES Module 时请用本地服务器）
+# 例如：打开 src/pages/home/index.html
 ```
 
 ### 2. 开发方式
@@ -94,7 +109,7 @@ python -m SimpleHTTPServer 8000
 # 或使用 PHP 内置服务器
 php -S localhost:8000
 
-# 然后在浏览器中访问 http://localhost:8000/src/pages/index.html
+# 然后在浏览器中访问 http://localhost:8000/src/pages/home/index.html
 ```
 
 ### 3. 样式开发
@@ -265,8 +280,8 @@ import { loadUserList } from '../../domains/user/modules/userList.js';
 
 ## 更多信息
 
-- 详细使用示例：查看 `EXAMPLES.md`
-- AI 协作规范：查看 `agents/AGENTS.md`
+- 详细使用示例与纯 JS 项目对照：查看 `EXAMPLES.md`
+- AI 协作说明：查看 `agents/AGENTS.md`
 - 工作流说明：查看 `.cursor/workflow-context.mdc`
 - H5 开发规范：查看 `.cursor/rules.mdc`
 

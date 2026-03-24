@@ -8,7 +8,7 @@
  * 3. 在页面 JS 模块中导入并使用
  */
 
-import { httpClient } from '../lib/http.js';
+import { httpClient } from './http.js';
 
 // API 基础配置（根据实际项目修改）
 const API_CONFIG = {

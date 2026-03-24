@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>H5 模板 · 示例首页</title>
+  <link rel="stylesheet" href="../../shared/styles/tokens.css">
+  <link rel="stylesheet" href="../../shared/styles/reset.css">
+  <link rel="stylesheet" href="../../shared/styles/feedback.css">
+  <link rel="stylesheet" href="./index.css">
+  <!-- CeMeta Auth SDK：需要登录时保留 -->
+  <script src="https://resource-cdn.cemeta.cn/static/sdk/cemeta-auth-sdk-v1.js"></script>
+  <script>
+    window.addEventListener('load', () => {
+      if (typeof cemetaAuth !== 'undefined' && typeof cemetaAuth.showLoginModal === 'function') {
+        console.log('[H5 Template] CeMeta Auth SDK 已加载');
+      } else {
+        console.warn('[H5 Template] CeMeta Auth SDK 未就绪（离线或脚本被拦截）');
+      }
+    });
+  </script>
+</head>
+<body class="page-shell">
+  <div id="global-loading" class="global-loading" hidden aria-live="polite">加载中…</div>
+
+  <header class="page-shell__header">
+    <h1 class="page-shell__title">H5 模板</h1>
+    <p class="page-shell__desc">纯 HTML + ES Module，请通过本地 HTTP 访问本页。</p>
+  </header>
+
+  <main class="page-shell__main">
+    <p class="page-shell__meta">登录状态：<span data-bind="login-status">检测中</span></p>
+    <div class="page-shell__actions">
+      <button type="button" class="page-shell__btn page-shell__btn--primary" data-action="login">打开登录弹窗</button>
+      <button type="button" class="page-shell__btn" data-action="load-user">拉取用户信息（需登录）</button>
+    </div>
+  </main>
+
+  <script type="module" src="./index.js"></script>
+</body>
+</html>

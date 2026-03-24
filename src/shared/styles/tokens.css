@@ -1,0 +1,17 @@
+/**
+ * 设计令牌（颜色、圆角、阴影）— 与 cemetaai-pure-js-v7 风格可对齐，可按项目替换
+ */
+:root {
+  --h5-color-bg: #f9fafb;
+  --h5-color-surface: #ffffff;
+  --h5-color-text: #1c1917;
+  --h5-color-text-secondary: #57534e;
+  --h5-color-primary: #2563eb;
+  --h5-color-primary-soft: #dbeafe;
+  --h5-color-danger: #ef4444;
+  --h5-color-success: #10b981;
+  --h5-radius-sm: 8px;
+  --h5-radius-md: 12px;
+  --h5-shadow-sm: 0 4px 14px rgba(15, 23, 42, 0.08);
+  --h5-safe-bottom: env(safe-area-inset-bottom, 0px);
+}

@@ -1,0 +1,8 @@
+# Demo 域 UI 规则示例
+version: 1
+domain: demo
+
+rules:
+  - 示例首页使用 BEM 前缀 page-shell__
+  - 主操作按钮最小高度 48px
+  - 全局 loading 使用 #global-loading，与 http.js 联动

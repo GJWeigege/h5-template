@@ -1,0 +1,22 @@
+# 共享架构约定（示例，按项目扩展）
+version: 1
+
+stack:
+  type: static-h5
+  languages: [html, css, javascript]
+  modules: esm
+
+layers:
+  - name: page
+    path: src/pages/{route}/
+  - name: domain-module
+    path: src/domains/{domain}/modules/
+  - name: domain-api
+    path: src/domains/{domain}/api/
+  - name: shared
+    path: src/shared/
+
+constraints:
+  - 页面不得直接调用 HTTP 客户端，须经 API Service
+  - 需要登录时使用 CeMeta Auth SDK
+  - 样式优先 BEM，移动端最小触控约 44px

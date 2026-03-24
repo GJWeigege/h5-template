@@ -1,54 +1,106 @@
 /**
  * 统一的 HTTP 客户端
  * 用于所有 API 请求的统一处理
- * 
+ *
  * 特性：
  * - 自动处理 token（支持 CeMeta Auth SDK）
- * - 统一错误处理
- * - 支持加载状态显示
- * - 支持多种请求方式（GET、POST、PUT、DELETE 等）
+ * - 统一错误处理（可结合 formatErrorMessage）
+ * - 支持加载状态、AbortSignal、可选重试
+ */
+
+import { formatErrorMessage } from './format.js';
+
+/**
+ * @typedef {Object} HttpOptions
+ * @property {Object} [params] - URL 查询参数（GET）
+ * @property {Object|FormData} [data] - 请求体
+ * @property {Object} [headers] - 额外请求头
+ * @property {boolean} [loading=true] - 是否显示全局 loading
+ * @property {AbortSignal} [signal] - 取消请求
+ * @property {number} [retries=0] - 失败重试次数（仅网络类错误）
+ * @property {number} [retryDelayMs=400] - 重试间隔基数（指数退避）
+ * @property {(err: Error) => void} [onUnauthorized] - 401 时回调（优先于默认行为）
  */
 
 /**
- * HTTP 请求方法
- * @param {string} url - 请求 URL
- * @param {string} method - HTTP 方法（GET、POST、PUT、DELETE 等）
- * @param {Object} options - 请求选项
- * @param {Object} options.params - URL 参数（GET 请求）
- * @param {Object} options.data - 请求体数据（POST、PUT 等）
- * @param {Object} options.headers - 自定义请求头
- * @param {boolean} options.loading - 是否显示加载状态
- * @returns {Promise<any>} 响应数据
+ * HTTP 请求
+ * @param {string} url
+ * @param {string} [method='GET']
+ * @param {HttpOptions} [options={}]
+ * @returns {Promise<any>}
  */
 export async function http(url, method = 'GET', options = {}) {
-  const { params, data, headers = {}, loading = true } = options;
+  const {
+    params,
+    data,
+    headers = {},
+    loading = true,
+    signal,
+    retries = 0,
+    retryDelayMs = 400,
+    onUnauthorized,
+  } = options;
 
-  // 构建完整 URL（包含查询参数）
+  let attempt = 0;
+  /** @type {Error|null} */
+  let lastErr = null;
+
+  while (attempt <= retries) {
+    try {
+      return await httpOnce(url, method, {
+        params,
+        data,
+        headers,
+        loading: loading && attempt === 0,
+        signal,
+        onUnauthorized,
+      });
+    } catch (err) {
+      lastErr = err instanceof Error ? err : new Error(String(err));
+      const retryable = isRetryableError(lastErr) && attempt < retries;
+      if (!retryable) {
+        handleError(lastErr, onUnauthorized);
+        throw lastErr;
+      }
+      attempt += 1;
+      const delay = retryDelayMs * 2 ** (attempt - 1);
+      await sleep(delay);
+    }
+  }
+
+  if (lastErr) {
+    handleError(lastErr, onUnauthorized);
+    throw lastErr;
+  }
+  throw new Error('未知错误');
+}
+
+/**
+ * @param {string} url
+ * @param {string} method
+ * @param {HttpOptions} options
+ */
+async function httpOnce(url, method, options) {
+  const { params, data, headers = {}, loading = true, signal } = options;
+
   let fullUrl = url;
   if (params && method === 'GET') {
     const queryString = new URLSearchParams(params).toString();
     fullUrl = `${url}${queryString ? `?${queryString}` : ''}`;
   }
 
-  // 构建请求头
-  // 如果是 FormData，不设置 Content-Type（让浏览器自动设置）
   const isFormData = data instanceof FormData;
   const requestHeaders = {
     ...(!isFormData && { 'Content-Type': 'application/json' }),
     ...headers,
   };
 
-  // 获取 token（如果存在）
-  // CeMeta 项目通常使用 x-token 头，也支持 Authorization
   const token = getAuthToken();
   if (token) {
-    // CeMeta 后端通常使用 x-token
     requestHeaders['x-token'] = token;
-    // 同时设置 Authorization（兼容其他后端）
     requestHeaders['Authorization'] = `Bearer ${token}`;
   }
 
-  // 显示加载状态
   if (loading) {
     showLoading();
   }
@@ -58,116 +110,129 @@ export async function http(url, method = 'GET', options = {}) {
       method,
       headers: requestHeaders,
       body: data ? (isFormData ? data : JSON.stringify(data)) : undefined,
+      signal,
     });
 
-    // 隐藏加载状态
     if (loading) {
       hideLoading();
     }
 
-    // 检查响应状态
     if (!response.ok) {
       const error = await handleHttpError(response);
       throw error;
     }
 
-    // 解析响应数据
     const contentType = response.headers.get('content-type');
     if (contentType && contentType.includes('application/json')) {
       return await response.json();
-    } else {
-      return await response.text();
     }
+    return await response.text();
   } catch (error) {
-    // 隐藏加载状态
     if (loading) {
       hideLoading();
     }
-
-    // 处理错误
-    handleError(error);
-    throw error;
+    if (error && typeof error === 'object' && error.name === 'AbortError') {
+      throw error;
+    }
+    throw error instanceof Error ? error : new Error(String(error));
   }
 }
 
 /**
- * 获取认证 token
- * 优先使用 CeMeta Auth SDK，fallback 到 localStorage
- * @returns {string|null} token
+ * @param {Error} err
+ * @returns {boolean}
  */
+function isRetryableError(err) {
+  const msg = (err && err.message) || '';
+  if (/AbortError|aborted/i.test(msg)) return false;
+  return /Failed to fetch|NetworkError|load failed|timeout/i.test(msg);
+}
+
+/**
+ * @param {number} ms
+ * @returns {Promise<void>}
+ */
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function getAuthToken() {
-  // 优先使用 CeMeta Auth SDK（如果已加载）
   if (typeof cemetaAuth !== 'undefined' && typeof cemetaAuth.getToken === 'function') {
     const token = cemetaAuth.getToken();
-    if (token) {
-      return token;
-    }
+    if (token) return token;
   }
-  
-  // Fallback: 从 localStorage 获取 token
+
   if (typeof localStorage !== 'undefined') {
-    // 支持多种 token key（兼容不同项目）
     const tokenKeys = ['cemeta_token', 'cemeta_auth_token', 'token', 'auth_token'];
     for (const key of tokenKeys) {
       const token = localStorage.getItem(key);
-      if (token) {
-        return token;
-      }
+      if (token) return token;
     }
   }
-  
+
   return null;
 }
 
 /**
- * 处理 HTTP 错误
- * @param {Response} response - Fetch 响应对象
- * @returns {Promise<Error>} 错误对象
+ * @param {Response} response
+ * @returns {Promise<Error>}
  */
 async function handleHttpError(response) {
   let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
-  
+
   try {
     const errorData = await response.json();
     if (errorData.message) {
       errorMessage = errorData.message;
+    } else if (errorData.msg) {
+      errorMessage = errorData.msg;
     }
   } catch (e) {
-    // 响应不是 JSON 格式，使用默认错误消息
+    // 非 JSON
   }
 
-  const error = new Error(errorMessage);
+  const error = new Error(formatErrorMessage(errorMessage));
   error.status = response.status;
   error.statusText = response.statusText;
   return error;
 }
 
 /**
- * 处理错误
- * @param {Error} error - 错误对象
+ * @param {Error} error
+ * @param {(err: Error) => void} [onUnauthorized]
  */
-function handleError(error) {
-  // 根据错误类型显示错误提示
-  // 可以根据项目需求使用 toast、alert 等方式
+function handleError(error, onUnauthorized) {
   console.error('API 请求错误:', error);
-  
-  // 如果是 401 未授权，可以跳转到登录页
-  if (error.status === 401) {
-    // 跳转到登录页
-    if (typeof window !== 'undefined') {
-      window.location.href = '/login';
-    }
+
+  if (error && error.status === 401) {
+    dispatchUnauthorized(error, onUnauthorized);
   }
 }
 
 /**
- * 显示加载状态
+ * 401：优先业务回调；否则尝试 CeMeta SDK 登录弹窗（与模板规范一致）
+ * @param {Error} error
+ * @param {(err: Error) => void} [onUnauthorized]
+ */
+function dispatchUnauthorized(error, onUnauthorized) {
+  if (typeof onUnauthorized === 'function') {
+    onUnauthorized(error);
+    return;
+  }
+  if (typeof cemetaAuth !== 'undefined' && typeof cemetaAuth.showLoginModal === 'function') {
+    cemetaAuth.showLoginModal();
+    return;
+  }
+  console.warn('401 未授权：未配置 onUnauthorized，且 CeMeta Auth SDK 不可用');
+}
+
+/**
+ * 显示加载状态（需在页面放置 id="global-loading" 的元素，见页面模板）
  */
 function showLoading() {
-  // 根据项目需求实现加载状态显示
-  // 可以使用全局 loading 元素或 toast 提示
   const loadingEl = document.getElementById('global-loading');
   if (loadingEl) {
+    loadingEl.hidden = false;
     loadingEl.style.display = 'block';
   }
 }
@@ -178,6 +243,7 @@ function showLoading() {
 function hideLoading() {
   const loadingEl = document.getElementById('global-loading');
   if (loadingEl) {
+    loadingEl.hidden = true;
     loadingEl.style.display = 'none';
   }
 }
@@ -194,4 +260,8 @@ export const httpClient = {
 };
 
 export default httpClient;
+</think>
+正在修复 `http.js`：移除重复的 `dispatchUnauthorized`，并统一 401 处理逻辑。
 
+<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>
+Read

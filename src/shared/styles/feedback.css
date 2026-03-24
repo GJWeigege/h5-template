@@ -1,0 +1,104 @@
+/* Toast / 确认弹窗 — 对应 shared/ui/feedback.js */
+.h5-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translate(-50%, -120%);
+  z-index: 10050;
+  max-width: min(90vw, 360px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  opacity: 0;
+  transition: transform 0.28s ease, opacity 0.28s ease;
+}
+
+.h5-toast--show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+.h5-toast--success {
+  background: var(--h5-color-success, #10b981);
+}
+
+.h5-toast--error {
+  background: var(--h5-color-danger, #ef4444);
+}
+
+.h5-toast--info {
+  background: #334155;
+}
+
+.h5-toast--warning {
+  background: #f59e0b;
+}
+
+.h5-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 10060;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.h5-confirm--show {
+  opacity: 1;
+  visibility: visible;
+}
+
+.h5-confirm__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.h5-confirm__panel {
+  position: relative;
+  width: min(100%, 320px);
+  background: var(--h5-color-surface, #fff);
+  border-radius: var(--h5-radius-md, 12px);
+  padding: 20px 16px 16px;
+  box-shadow: var(--h5-shadow-sm, 0 8px 32px rgba(0, 0, 0, 0.12));
+}
+
+.h5-confirm__msg {
+  margin: 0 0 16px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--h5-color-text, #1c1917);
+}
+
+.h5-confirm__actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.h5-confirm__btn {
+  min-height: 44px;
+  min-width: 88px;
+  padding: 0 14px;
+  border-radius: var(--h5-radius-sm, 8px);
+  border: 1px solid #e7e5e4;
+  background: #fff;
+  font-size: 15px;
+}
+
+.h5-confirm__btn--primary {
+  border-color: var(--h5-color-primary, #2563eb);
+  background: var(--h5-color-primary, #2563eb);
+  color: #fff;
+}
+
+.h5-confirm__btn--ghost {
+  color: var(--h5-color-text-secondary, #57534e);
+}
